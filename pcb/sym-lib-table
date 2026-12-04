@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "iot_car") (type "KiCad") (uri "${KIPRJMOD}/iot_car.kicad_sym") (options "") (descr "IoT car custom symbols"))
+)

@@ -27,7 +27,7 @@ The same NodeMCU + Blynk control idea runs my later robots, such as the [surveil
 flowchart LR
     P[📱 Blynk app] <-->|internet| B[(Blynk Cloud)]
     B <-->|Wi-Fi| N[NodeMCU ESP8266]
-    N -->|IN1–IN4| L[L298N motor driver]
+    N -->|IN1–IN4 + ENA/ENB PWM| L[L298N motor driver]
     L --> ML[Left motors]
     L --> MR[Right motors]
     BAT[🔋 Rechargeable battery] --> L
@@ -41,27 +41,61 @@ flowchart LR
 | Part | Role |
 |---|---|
 | **NodeMCU (ESP8266)** | Wi-Fi + control |
-| **L298N dual H-bridge** | Direction control of the motor pairs |
+| **L298N dual H-bridge** | Direction (IN1–IN4) and PWM speed (ENA/ENB) of the motor pairs |
 | **4 × DC geared motors** | Drive |
 | **Rechargeable battery** | Power for motors and electronics |
+| **Carrier PCB** (KiCad, [`pcb/`](pcb/)) | Holds the NodeMCU and wires it to the L298N and battery |
 
-| NodeMCU pin | L298N input |
-|:---:|:---:|
-| D1 · D2 | IN1 · IN2 |
-| D4 · D5 | IN3 · IN4 |
+| NodeMCU pin | L298N pin | Function |
+|:---:|:---:|---|
+| D1 | ENA | Left motors speed (PWM) |
+| D0 · D2 | IN1 · IN2 | Left motors direction |
+| D5 · D6 | IN3 · IN4 | Right motors direction |
+| D7 | ENB | Right motors speed (PWM) |
+
+> Remove the two **ENA / ENB jumper caps** on the L298N module, so the NodeMCU can control the speed.
 
 ---
 
 ## 🎮 Controls
 
-| Blynk pin | Action |
-|:---:|---|
-| `V1` | Motor pair 1 forward |
-| `V2` | Motor pair 1 backward |
-| `V3` | Motor pair 2 forward |
-| `V4` | Motor pair 2 backward |
+| Blynk pin | Widget | Action |
+|:---:|:---:|---|
+| `V1` | Button | Right motors forward |
+| `V2` | Button | Right motors backward |
+| `V3` | Button | Left motors forward |
+| `V4` | Button | Left motors backward |
+| `V5` | Slider 0–100 | Speed of both sides |
 
 Pressing both forward buttons drives straight; one side only turns the car.
+
+---
+
+## 🛠️ Carrier PCB
+
+A two-layer carrier board designed in **KiCad**: the NodeMCU plugs into female headers, and screw terminals and a pin header connect it to the battery and the L298N module. The motors stay on the L298N's own terminals.
+
+| Ref | Part | Connects to |
+|---|---|---|
+| U1 | NodeMCU v2 (Amica), on 2 × 1×15 female headers | – |
+| J1 | 2-pin screw terminal | 12 V battery |
+| J2 | 3-pin screw terminal | L298N +12V · GND · +5V |
+| J3 | 1×6 pin header | L298N ENA · IN1–IN4 · ENB |
+| C1, C2 | 100 µF + 100 nF | 5 V supply filtering for the NodeMCU |
+
+The L298N's 5 V regulator powers the NodeMCU through `VIN` (keep the module's 5V-EN jumper fitted).
+
+![Schematic](pcb/images/schematic.png)
+
+| 3D view | PCB layout |
+|---|---|
+| ![3D view of the carrier PCB](pcb/images/pcb-3d-angle.png) | ![PCB layout in KiCad](pcb/images/pcb-layout.png) |
+
+| Top render | 3D top view |
+|---|---|
+| ![Top render](pcb/images/pcb-render-top.png) | ![3D top view](pcb/images/pcb-3d-top.png) |
+
+Open [`pcb/iot_car.kicad_pro`](pcb/iot_car.kicad_pro) in KiCad 10. The custom NodeMCU symbol and footprint are in the same folder, so everything loads after cloning.
 
 ---
 
@@ -70,10 +104,9 @@ Pressing both forward buttons drives straight; one side only turns the car.
 [`IOT_CAR_USING_NODEMCU.ino`](IOT_CAR_USING_NODEMCU.ino):
 
 ```cpp
-BLYNK_WRITE(V1) {                        // motor pair 1 forward
-  int button = param.asInt();
-  digitalWrite(MOTORB_1, button ? HIGH : LOW);
-  digitalWrite(MOTORB_2, LOW);
+BLYNK_WRITE(V5) {                        // speed slider, 0-100 %
+  speedPercent = constrain(param.asInt(), 0, 100);
+  applySpeed();                          // PWM on ENA and ENB
 }
 ```
 
@@ -82,8 +115,8 @@ BLYNK_WRITE(V1) {                        // motor pair 1 forward
 
 1. Install the **ESP8266 board package** and **Blynk** library
 2. Enter **your own** Blynk auth token and Wi-Fi details
-3. Wire the L298N as in the pin table and upload
-4. Add four buttons (`V1`–`V4`) in the Blynk app and drive
+3. Remove the ENA / ENB jumpers on the L298N, wire it as in the pin table (or use the carrier PCB) and upload
+4. Add four buttons (`V1`–`V4`) and a slider (`V5`, 0–100) in the Blynk app and drive
 
 </details>
 
